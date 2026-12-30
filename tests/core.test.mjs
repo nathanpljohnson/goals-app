@@ -67,9 +67,13 @@ test('count goals show pace and include finished tasks', () => {
 test('monthly goals reset each month', () => {
   const d = blank()
   const g = { id: 'b', quarter: '2027-Q1', type: 'monthly', target: 2, entries: { x: { date: '2027-01-05', n: 2 } } }
-  assert.equal(c.progress(d, g, '2027-01-20').state, 'done')
+  assert.equal(c.progress(d, g, '2027-01-20').state, 'ok')
   assert.equal(c.progress(d, g, '2027-02-01').text, '0 of 2 this month')
   assert.equal(c.progress(d, g, '2027-02-28').state, 'behind')
+  assert.equal(c.progress(d, g, '2027-03-02').text, '0 of 2 this month, missed Feb')
+  assert.deepEqual([c.progress(d, g, '2027-04-10').state, c.progress(d, g, '2027-04-10').text], ['behind', 'Hit 1 of 3 months'])
+  g.entries = { a: { date: '2026-12-31', n: 2 }, b: { date: '2027-02-05', n: 2 }, c: { date: '2027-04-01', n: 2 } }
+  assert.equal(c.progress(d, g, '2027-04-10').state, 'done')
 })
 
 test('judged goals are never behind', () => {
@@ -86,4 +90,68 @@ test('ops apply, undo cleanly, and do not revive deleted items', () => {
   assert.equal(d.log['2027-01-11'].water, undefined)
   c.applyOps(d, [{ path: ['tasks', 'gone', 'done'], value: '2027-01-11' }])
   assert.deepEqual(d.tasks, {})
+})
+
+test('the day ends at 5am', () => {
+  assert.equal(c.dayOf('2027-01-21T00:30'), '2027-01-20')
+  assert.equal(c.dayOf('2027-01-21T04:59'), '2027-01-20')
+  assert.equal(c.dayOf('2027-01-21T05:00'), '2027-01-21')
+  assert.equal(c.dayOf('2027-03-01T01:00'), '2027-02-28')
+})
+
+test('consistency dips after a miss instead of resetting', () => {
+  const d = blank(), h = { id: 'x', start: '2027-01-01', perDay: 1 }, today = '2027-01-31'
+  assert.equal(c.consistency(d, h, '2027-01-04'), null)
+  for (let day = '2027-01-01'; day < today; day = c.addDays(day, 1)) d.log[day] = { x: 1 }
+  assert.equal(c.consistency(d, h, today), 100)
+  delete d.log['2027-01-30']
+  const recent = c.consistency(d, h, today)
+  assert.ok(recent > 90 && recent < 100)
+  d.log['2027-01-30'] = { x: 1 }
+  delete d.log['2027-01-05']
+  assert.ok(c.consistency(d, h, today) > recent)
+})
+
+test('weekly consistency skips the partial first week and an unfinished current one', () => {
+  const d = blank(), h = { id: 'w', start: '2027-01-01', perWeek: 1 }
+  assert.equal(c.consistency(d, h, '2027-01-06'), null)
+  d.log['2027-01-05'] = { w: 1 }
+  assert.equal(c.consistency(d, h, '2027-01-06'), 100)
+  assert.equal(c.consistency(d, h, '2027-01-13'), 100)
+  assert.ok(c.consistency(d, h, '2027-01-19') < 60)
+})
+
+test('sleep is scored against its target on logged days only', () => {
+  const d = blank(), h = { id: 's', start: '2027-01-01', kind: 'avg', target: 8 }
+  d.log['2027-01-04'] = { s: 4 }
+  assert.equal(c.consistency(d, h, '2027-01-06'), 50)
+})
+
+test('progress logged outside the quarter still counts', () => {
+  const d = blank(), g = { id: 'a', quarter: '2027-Q2', type: 'count', target: 3, entries: { x: { date: '2027-03-20', n: 1 } } }
+  d.tasks = { t: { week: '2027-03-29', goal: 'a', adds: 1, done: '2027-03-30' }, u: { week: '2027-06-28', goal: 'a', adds: 1, done: '2027-07-02' } }
+  assert.equal(c.progress(d, g, '2027-03-31').n, 3)
+  assert.equal(c.progress(d, g, '2027-07-05').state, 'done')
+})
+
+test('changing a habit target leaves earlier days alone', () => {
+  const d = blank(), h = { id: 'x', title: 'Water', start: '2027-01-01', perDay: 3 }
+  for (const day of [...c.weekDays('2027-01-04'), ...c.weekDays(W)]) d.log[day] = { x: 2 }
+  d.habits.x = h
+  const before = c.weekScore(d, '2027-01-04')
+  h.rules = c.newRules(h, { perDay: 2 }, '2027-01-13')
+  h.perDay = 2
+  assert.equal(c.weekScore(d, '2027-01-04'), before)
+  assert.equal(c.habitWeek(d, h, W).toFixed(3), ((2 * 2 / 3 + 5) / 7).toFixed(3))
+  h.rules = c.newRules(h, { perWeek: 5 }, '2027-01-13')
+  assert.equal(h.rules.length, 2)
+  assert.equal(c.habitsIn(d, W)[0].perWeek, 5)
+  assert.equal(c.habitsIn(d, '2027-01-04')[0].perDay, 3)
+  assert.equal(c.asOf(c.asOf(h, '2027-01-05'), '2027-01-20').perWeek, 5)
+})
+
+test('moved and dropped goals are closed, not behind', () => {
+  const g = { id: 'a', quarter: '2027-Q1', type: 'count', target: 60, entries: { x: { date: '2027-01-05', n: 10 } }, carriedTo: '2027-Q2' }
+  assert.deepEqual([c.progress(blank(), g, '2027-03-30').state, c.progress(blank(), g, '2027-03-30').text], ['closed', '10 of 60, moved to Q2'])
+  assert.equal(c.progress(blank(), { type: 'once', quarter: '2027-Q1', dropped: true }, '2027-03-30').text, 'Dropped')
 })

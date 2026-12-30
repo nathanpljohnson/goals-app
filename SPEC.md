@@ -7,7 +7,7 @@ Area > yearly goal > quarterly goal > weekly task. Habits run alongside and are 
 
 Quarterly goal types
 - `count`: reach a number by quarter end (or a due date). Shows pace.
-- `monthly`: a number each month. Shows this month's pace.
+- `monthly`: a number each month. Shows this month's pace and any missed months. Met only if every month is.
 - `once`: done or not, optional due date.
 - `judge`: no tracking. Rated met / partly / missed once, at quarter end.
 
@@ -16,6 +16,10 @@ Quarterly goal types
 - A finished task adds to its linked count goal.
 - Weekly score: every task and habit weighs the same. Habits earn partial credit. Moved and dropped tasks count as missed. Scrolling is logged, not scored. One workout week a month may be one short.
 - Weeks run Monday to Sunday. Past days can be filled in for 7 days.
+- The day ends at 5 AM.
+- Changing a habit's target only affects that day onward.
+- Progress logged before or after a goal's quarter counts toward the goal.
+- The last week of a quarter offers a wrap-up: judge goals, rate yearly goals, and move or drop what's unfinished. A moved count goal takes only what's left.
 - Changing a goal's wording, target, type or due date keeps the old version.
 - No activity for 7 days shows a fresh start instead of a backlog.
 

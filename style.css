@@ -46,6 +46,11 @@ nav.glass, #plus, #toast, dialog.glass { -webkit-backdrop-filter: blur(22px) sat
 #app.enter > :nth-child(2) { animation-delay: .03s; } #app.enter > :nth-child(3) { animation-delay: .06s; } #app.enter > :nth-child(n+4) { animation-delay: .09s; }
 #app.enter .goalpage { animation: push .45s var(--glide) backwards; }
 @keyframes push { from { opacity: 0; transform: translateX(38%); } }
+::view-transition-group(ring) { animation-duration: .5s; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
+::view-transition-old(ring), ::view-transition-new(ring) { height: 100%; width: 100%; animation-duration: .26s; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .32s; }
+.digit { position: relative; display: inline-block; } .digit .in { display: inline-block; animation: numin .45s var(--glide) var(--t) both; } .digit .out { position: absolute; right: 0; animation: numout .45s var(--glide) var(--t) both; }
+@keyframes numin { from { opacity: 0; transform: translateY(calc(var(--d) * 65%)); } } @keyframes numout { to { opacity: 0; transform: translateY(calc(var(--d) * -65%)); } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
 header { display: flex; align-items: center; gap: 8px; margin: 4px 2px 18px; }
@@ -111,7 +116,7 @@ h2 button { color: var(--blue); font-weight: 500; padding: 4px 0; }
 .icon.check { stroke-width: 3; }
 .orb.full { background: var(--c); color: #fff; }
 .orb.full svg:not(.icon) { opacity: 0; }
-.label { font-size: 13px; font-weight: 600; text-align: center; line-height: 1.2; }
+.label { display: block; max-width: 100%; letter-spacing: inherit; font-size: 13px; font-weight: 600; text-align: center; line-height: 1.2; }
 .label small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
 .holding .orb { transform: scale(.94); }
 .clearing .orb.full { background: var(--card); color: var(--c); }
@@ -125,8 +130,24 @@ h2 button { color: var(--blue); font-weight: 500; padding: 4px 0; }
 .dial .pace { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
 .count { font: 700 62px/1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; text-align: center; color: var(--c); font-variant-numeric: tabular-nums; } .count .icon { width: 74px; height: 74px; }
 .count small { display: block; margin-top: 5px; font: 500 16px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--soft); }
-.state { margin-bottom: 24px; text-align: center; font-size: 20px; font-weight: 600; } .state small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--soft); }
+.state { margin-bottom: 24px; text-align: center; font-size: 20px; font-weight: 600; } .state small { display: block; text-wrap: balance; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--soft); }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .stats div { padding: 13px 8px; border-radius: 20px; text-align: center; font-size: 13px; color: var(--soft); } .stats b { display: block; font: 700 26px/1.15 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; color: var(--ink); }
+#bar[data-s=offline] .title::after, #bar[data-s=slow] .title::after { content: " · Not synced"; font-weight: 400; color: var(--late); }
+.scores text { font-size: 9px; text-anchor: end; fill: var(--soft); } .scores .grid-line, .scores .base { stroke: var(--line); } .scores .bar { fill: var(--blue); } .scores .on .bar:not(.pick) { opacity: .4; }
+.stack .body { flex-wrap: wrap; } .stack .name { flex: 1 0 100%; }
+.chart, .yearmap, .scores { padding: 16px; border-radius: 24px; } .chart svg, .yearmap svg, .scores svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+.chart path { fill: none; stroke-linejoin: round; stroke-linecap: round; } .chart .base { stroke: var(--line); } .chart .line { stroke: var(--c); stroke-width: 2.4; } .chart .area { fill: color-mix(in srgb, var(--c) 14%, transparent); }
+.chart .ideal { stroke: var(--soft); stroke-width: 1.6; stroke-dasharray: 1 5; } .chart circle { fill: var(--c); stroke: var(--page); stroke-width: 2; } .chart .cross { stroke: var(--ink); opacity: 0; } .chart .on .cross { opacity: .6; }
+.ends, .readout { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); } .readout { gap: 14px; align-items: center; min-height: 24px; margin-top: 8px; font-size: 14px; font-variant-numeric: tabular-nums; } .chart .readout { justify-content: flex-start; } .readout button { padding: 3px 0; font-weight: 600; color: var(--blue); }
+.key { display: flex; align-items: center; gap: 7px; } .key i { width: 16px; border-top: 2.4px solid var(--c); } .key.pace i { border-top: 2.4px dotted var(--soft); }
+.yearmap { --c: var(--green); } .yearmap text { font-size: 8.4px; font-weight: 600; fill: var(--soft); }
+.l0, .lx { fill: var(--fill); background: var(--fill); } .lx { opacity: .45; } .l1 { --k: 34%; } .l2 { --k: 54%; } .l3 { --k: 76%; } .l4 { --k: 100%; }
+.l1, .l2, .l3, .l4 { fill: color-mix(in srgb, var(--c) var(--k), transparent); background: color-mix(in srgb, var(--c) var(--k), transparent); }
+.yearmap .now { stroke: var(--ink); stroke-width: 1.2; } .yearmap .pick { stroke: var(--ink); stroke-width: 1.8; opacity: 1; } .scale { display: flex; align-items: center; gap: 3px; font-size: 12px; } .scale i { width: 10px; height: 10px; border-radius: 3px; } .scale i:first-of-type { margin-left: 4px; } .scale i:last-of-type { margin-right: 4px; }
+.months { display: flex; gap: 4px; } h2 .months button { width: 40px; height: 32px; padding: 0; display: grid; place-items: center; } .months button:disabled { opacity: .3; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px 2px; padding: 14px 10px; border-radius: 24px; text-align: center; font-size: 12px; font-weight: 600; color: var(--soft); }
+.cal button { display: flex; flex-direction: column; align-items: center; color: var(--ink); } .cal b { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--c) var(--p, 0%), transparent); }
+.cal small { min-height: 15px; font-weight: 500; color: var(--soft); } .cal .full b { background: var(--c); color: #06090e; font-weight: 700; } :root:not([data-theme=dark]) .cal .full b { background: color-mix(in srgb, var(--c) 82%, #fff); } .cal .now b { box-shadow: 0 0 0 2px var(--ink); } .cal button:disabled { opacity: .35; cursor: default; }
 .goalpage h1 { font-size: 28px; } .pre { white-space: pre-line; } .list.empty li + li { margin-top: 8px; }
 .fold { display: flex; align-items: center; gap: 13px; width: 100%; padding: 13px 16px 13px 13px; text-align: left; }
 .fold .orb { width: 48px; height: 48px; flex: none; background: none; box-shadow: none; } .fold .orb .icon { width: 20px; height: 20px; } .fold .orb svg:not(.icon) { inset: 0; }
@@ -136,8 +157,8 @@ h2 button { color: var(--blue); font-weight: 500; padding: 4px 0; }
 
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .widget { padding: 14px 16px; border-radius: 24px; font-size: 15px; color: var(--soft); }
-.widget > span { display: flex; align-items: center; gap: 7px; }
-.widget > span:first-child { font-weight: 600; color: var(--ink); } .widget .icon { width: 18px; height: 18px; color: var(--c); }
+.widget > span, .widget > button { display: flex; align-items: center; gap: 7px; }
+.widget > button { font-weight: 600; color: var(--ink); } .widget .icon { width: 18px; height: 18px; color: var(--c); }
 .widget .entry { align-items: baseline; margin-top: 6px; }
 .widget input { width: 62px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 700 34px/1.1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; appearance: textfield; -moz-appearance: textfield; }
 .widget input::-webkit-inner-spin-button { display: none; }
@@ -248,6 +269,6 @@ dialog .field { display: block; width: 100%; margin-top: 5px; font-size: 17px; c
   .side { display: block; padding-top: 82px; }
   dialog { margin: auto; }
 }
-@media (hover: hover) { button:hover { opacity: .8; } }
+@media (hover: hover) { button:not(:disabled):hover { opacity: .8; } }
 @media (prefers-reduced-motion: reduce) { #app.enter *, dialog[open], .pop .orb, .pop .disc, .pop .dial { animation: none !important; } nav .pill, .hero .arc, .row, .slide, #bar .title { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { :root { --card: #fff; --tint: #fff; --sheet: #fff; } :root[data-theme=dark] { --card: #1c1f27; --tint: #1c1f27; --sheet: #1c1f27; } }

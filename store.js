@@ -8,10 +8,10 @@ const read = (k, d) => JSON.parse(localStorage.getItem(k) ?? JSON.stringify(d))
 let key = localStorage.getItem('goals.key')
 let base = read('goals.base', null)
 let pending = read('goals.pending', [])
-let running = null, again = false, timer, lastPut = 0
+let running = null, again = false, timer, lastPut = 0, refused = 0, slow
 let onChange = () => {}
 
-export const store = { data: base && applyOps(structuredClone(base), pending), status: 'saved' }
+export const store = { data: base && applyOps(structuredClone(base), pending), status: pending.length ? 'saving' : 'saved' }
 export const hasKey = () => !!key
 export const listen = f => { onChange = f }
 
@@ -22,11 +22,27 @@ const encode = o => {
 }
 const decode = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, '')), c => c.charCodeAt(0))))
 const request = (opts = {}) => fetch(URL_, {
-  cache: 'no-store', ...opts,
+  cache: 'no-store', signal: AbortSignal.timeout(15e3), ...opts,
   headers: { Authorization: `Bearer ${key}`, Accept: 'application/vnd.github+json' },
 })
 
+// GitHub also answers 403 or 404 when it is briefly overloaded, so a key that has worked gets a few more tries.
+function denied(code) {
+  if (code !== 403 && code !== 404) return code === 401
+  if (++refused < 4) throw new Error(code)
+  return true
+}
+function watch() {
+  slow ??= setTimeout(() => {
+    slow = null
+    if (pending.length && store.status === 'saving') { store.status = 'slow'; onChange() }
+  }, 8e3)
+}
+
 function settle(status) {
+  clearTimeout(slow)
+  slow = null
+  if (status === 'saved') refused = 0
   localStorage.setItem('goals.pending', JSON.stringify(pending))
   if (base) {
     localStorage.setItem('goals.base', JSON.stringify(base))
@@ -39,7 +55,7 @@ function settle(status) {
 async function once() {
   for (let i = 0; i < 5; i++) {
     const got = await request()
-    if ([401, 403, 404].includes(got.status)) return settle('key')
+    if (denied(got.status)) return settle('key')
     if (!got.ok) throw new Error(got.status)
     const file = await got.json()
     const latest = decode(file.content)
@@ -48,9 +64,10 @@ async function once() {
     const next = applyOps(structuredClone(latest), sending)
     const put = await request({ method: 'PUT', body: JSON.stringify({ message: 'Update', content: encode(next), sha: file.sha }) })
     if (put.status === 409 || put.status === 422) { await new Promise(r => setTimeout(r, 400 * (i + 1))); continue }
-    if ([401, 403, 404].includes(put.status)) return settle('key')
+    if (denied(put.status)) return settle('key')
     if (!put.ok) throw new Error(put.status)
     lastPut = Date.now()
+    refused = 0
     base = next
     pending = pending.slice(sending.length)
     return settle(pending.length ? 'saving' : 'saved')
@@ -63,7 +80,7 @@ export function sync() {
   if (running) { again = true; return running }
   running = (async () => {
     do { again = false; await once() } while (again || (pending.length && store.status !== 'key'))
-  })().catch(() => settle('offline')).finally(() => { running = null })
+  })().catch(() => settle(pending.length ? 'offline' : 'stale')).finally(() => { running = null })
   return running
 }
 
@@ -72,7 +89,8 @@ export function change(ops) {
   pending.push(...ops)
   applyOps(store.data, ops)
   localStorage.setItem('goals.pending', JSON.stringify(pending))
-  store.status = 'saving'
+  if (store.status !== 'offline') store.status = 'saving'
+  watch()
   clearTimeout(timer)
   timer = setTimeout(sync, 1200)
   return undo
@@ -81,6 +99,7 @@ export function change(ops) {
 export async function connect(k) {
   key = k.trim()
   localStorage.setItem('goals.key', key)
+  refused = 3
   await sync()
   if (store.status === 'saved') return true
   if (store.status === 'key') { localStorage.removeItem('goals.key'); key = null }
@@ -93,5 +112,6 @@ document.addEventListener('visibilitychange', () => {
   sync()
 })
 addEventListener('online', sync)
+if (pending.length) watch()
 // GitHub can briefly serve the previous copy right after a save, so polling waits.
 setInterval(() => { if (!document.hidden && (pending.length || Date.now() - lastPut > 15e3)) sync() }, 45e3)
