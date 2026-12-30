@@ -8,8 +8,9 @@
 <meta name="referrer" content="no-referrer">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Goals">
-<meta name="theme-color" content="#f4f4f6">
+<meta name="theme-color" content="#06090e">
 <title>Goals</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
@@ -19,8 +20,12 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
+<div id="sky" aria-hidden="true"></div>
+<div id="bar"></div>
 <div id="app"></div>
-<dialog id="dialog"></dialog>
+<div id="dock" hidden><nav id="nav" class="glass" aria-label="Screens"></nav><button id="plus" class="glass" data-open="newtask" aria-label="Add a task"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div id="cheer" aria-hidden="true"></div>
+<dialog id="dialog" class="glass"></dialog>
 <div id="toast" role="status"></div>
 <label id="tick" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 </body>
