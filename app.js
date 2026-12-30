@@ -96,14 +96,14 @@ function rollNumbers(root) {
 const press = (act, on, label) => `<input type="checkbox" switch class="press" data-act="${act}" ${on ? 'checked' : ''} aria-label="${label}">`
 function habitTile(h) {
   const n = c.logged(d(), at.day, h.id), of = h.perDay, full = n >= of, { name, color } = look(h)
-  return `<li class="tile" style="${color}"${full ? ' data-clears' : ''}>${editable(at.day) ? press(`habit:${h.id}`, full, `${esc(h.title)}${of > 1 ? `, ${n} of ${of}` : ''}`) : ''}
-    <div class="body"><span class="orb${full ? ' full' : ''}"><svg viewBox="0 0 84 84" aria-hidden="true">${ring(n, of, 84, 35, 5)}</svg>${full ? CHECK : icon(name)}</span><button class="label" data-open="habit:${h.id}">${esc(h.title)}${of > 1 ? `<small>${n} of ${of}</small>` : ''}</button></div></li>`
+  return `<li class="tile" style="${color}"${full && of === 1 ? ' data-clears' : ''}>${editable(at.day) ? press(`habit:${h.id}`, full, `${esc(h.title)}${of > 1 ? `, ${n} of ${of}` : ''}`) : ''}
+    <div class="body"><span class="orb${full ? ' full' : ''}"><svg viewBox="0 0 84 84" aria-hidden="true">${ring(n, of, 84, 35, 5, n - 1)}</svg>${full ? CHECK : icon(name)}</span><button class="label" data-open="habit:${h.id}">${esc(h.title)}${of > 1 ? `<small>${n} of ${of}</small>` : ''}</button></div></li>`
 }
 function weeklyCard(h) {
   const n = c.weekCount(d(), h, c.weekStart(at.day)), of = h.perWeek, full = n >= of, { name, color } = look(h)
   const on = of === 1 ? full : c.logged(d(), at.day, h.id) > 0
   const sub = of === 1 ? (full ? 'Done' : 'Once') : `${n} of ${of}${on ? ', done today' : ''}`
-  return `<li class="tile card glass" style="${color}"${on ? ' data-clears' : ''}>${editable(at.day) ? press(`habit:${h.id}`, on, `${esc(h.title)}, ${n} of ${of} this week`) : ''}
+  return `<li class="tile card glass" style="${color}"${on && of === 1 ? ' data-clears' : ''}>${editable(at.day) ? press(`habit:${h.id}`, on, `${esc(h.title)}, ${n} of ${of} this week`) : ''}
     <div class="body"><span class="orb${full ? ' full' : ''}"><svg viewBox="0 0 84 84" aria-hidden="true">${ring(n, of, 84, 35, 6.5, of === 1 ? 0 : n - 1)}</svg>${on || full ? CHECK : icon(name)}</span><button class="label" data-open="habit:${h.id}">${esc(h.title)}<small>${sub}</small></button></div></li>`
 }
 
@@ -536,6 +536,19 @@ const set = (...path) => ({ path: path.slice(0, -1), value: path.at(-1) })
 
 /* Checking off */
 
+// Habits done several times a day or week: a hold adds one and a tap takes one back.
+function counter(act) {
+  const [kind, id] = act.split(':'), h = kind === 'habit' && c.asOf({ id, ...d().habits[id] }, at.day), of = h && (h.perWeek ?? h.perDay)
+  if (!(of > 1)) return null
+  const week = c.weekStart(at.day), n = c.logged(d(), at.day, id), total = h.perWeek ? c.weekCount(d(), h, week) : n
+  const last = n ? at.day : h.perWeek && c.weekDays(week).findLast(x => editable(x) && c.logged(d(), x, id))
+  return { h, of, n, total, last, full: n > 0 && total >= of }
+}
+function stepBack({ h, of, total, last }) {
+  const n = c.logged(d(), last, h.id)
+  toast(`${h.title}, ${total - 1} of ${of}${last === at.day ? '' : `. Took off ${fmt(last, { weekday: 'long' })}`}`, change([set('log', last, h.id, n > 1 ? n - 1 : null)]))
+}
+
 function check(act) {
   const [kind, id] = act.split(':')
   const stamp = at.view === 'today' && !at.page && at.day < today() ? at.day : today()
@@ -545,6 +558,8 @@ function check(act) {
       const on = c.weekDays(c.weekStart(day)).filter(x => c.logged(d(), x, id))
       return [on.length ? on.map(x => set('log', x, id, null)) : [set('log', day, id, 1)], on.length ? `${h.title} cleared` : h.title]
     }
+    const count = h.perWeek && counter(act)
+    if (count && !count.full) return [[set('log', day, id, n + 1)], `${h.title}, ${count.total + 1} of ${count.of}`]
     const of = h.perDay ?? 1
     return n >= of ? [[set('log', day, id, null)], `${h.title} cleared`] : [[set('log', day, id, n + 1)], of > 1 ? `${h.title}, ${n + 1} of ${of}` : h.title]
   }
@@ -590,7 +605,8 @@ app.addEventListener('pointerdown', e => {
   release()
   document.activeElement?.blur()
   const r = el.closest('.row, .tile')
-  held = { el, row: r, x: e.clientX, y: e.clientY, t: Date.now(), done: false }
+  held = { el, row: r, x: e.clientX, y: e.clientY, t: Date.now(), done: false, full: counter(el.dataset.act)?.full }
+  if (held.full) return
   r.classList.add('holding')
   const clearing = 'clears' in r.dataset
   r.classList.toggle('clearing', clearing)
@@ -617,15 +633,23 @@ addEventListener('pointerup', () => {
   lastPointer = Date.now()
   swallow = !held?.done
   if (!held) return
-  const { done, el, t, x, y } = held
+  const { done, el, row, t, x, y, full } = held
   release()
   if (done) return setTimeout(() => { if (!busy()) render() }, 120)
-  if (Date.now() - t > 300) return
+  if (Date.now() - t > 300) return full && toast('All done. Tap to go back one')
   const name = el.closest('.tile')?.querySelector('.label'), box = name?.getBoundingClientRect()
   const what = el.dataset.open ?? (box && x >= box.left && y >= box.top ? name.dataset.open : null)
+  const count = counter(el.dataset.act)
   // The wait lets touchend cancel the tap first, so it can't land on the screen that opens.
   if (what) setTimeout(() => open(what), 30)
-  else toast('Hold to check off')
+  else if (count?.last) {
+    // Letting this tap through to the switch is what gives the iPhone its tick.
+    swallow = false
+    stepBack(count)
+    trace(row, a => a.back, '.18s ease-out')
+    buzz(false)
+    setTimeout(() => { if (!busy()) render() }, 200)
+  } else toast('Hold to check off')
 })
 app.addEventListener('touchend', e => { if (swallow && e.target.closest('.press')) e.preventDefault() }, { passive: false })
 app.addEventListener('contextmenu', e => { if (e.target.closest('.press')) e.preventDefault() })

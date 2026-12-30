@@ -50,7 +50,10 @@ export function newRules(h, next, today) {
   const pick = x => ({ perDay: x.perDay ?? null, perWeek: x.perWeek ?? null, target: x.target ?? null })
   return [...(h.rules ?? [{ from: h.start, ...pick(h) }]).filter(r => r.from < today), { from: today, ...pick(next) }]
 }
-export const weekCount = (data, h, w) => weekDays(w).filter(d => logged(data, d, h.id) > 0).length
+export const weekCount = (data, h, w) => weekDays(w).reduce((a, d) => {
+  const n = logged(data, d, h.id)
+  return a + (asOf(h, d).perWeek ? n : Math.min(n, 1))
+}, 0)
 
 function shortWeekAllowed(data, h, w) {
   for (let p = addDays(w, -7); p.slice(0, 7) === w.slice(0, 7) && p >= data.scoreFrom; p = addDays(p, -7))

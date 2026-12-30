@@ -155,3 +155,10 @@ test('moved and dropped goals are closed, not behind', () => {
   assert.deepEqual([c.progress(blank(), g, '2027-03-30').state, c.progress(blank(), g, '2027-03-30').text], ['closed', '10 of 60, moved to Q2'])
   assert.equal(c.progress(blank(), { type: 'once', quarter: '2027-Q1', dropped: true }, '2027-03-30').text, 'Dropped')
 })
+
+test('two workouts on one day count as two', () => {
+  const d = blank(), h = { id: 'w', start: '2027-01-01', perWeek: 4 }
+  d.log = { [W]: { w: 2 }, '2027-01-13': { w: 1 } }
+  assert.equal(c.weekCount(d, h, W), 3)
+  assert.equal(c.habitWeek(d, h, W), .75)
+})

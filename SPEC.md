@@ -12,7 +12,7 @@ Quarterly goal types
 - `judge`: no tracking. Rated met / partly / missed once, at quarter end.
 
 ## Rules
-- Checking off is press and hold (about half a second). The circle fills, then ticks. Items needing several a day need one hold each. Holding a finished item clears it.
+- Checking off is press and hold (about half a second). The circle fills, then ticks. Items needing several a day or week need one hold each, and a tap takes one back. Holding a finished single item clears it.
 - A finished task adds to its linked count goal.
 - Weekly score: every task and habit weighs the same. Habits earn partial credit. Moved and dropped tasks count as missed. Scrolling is logged, not scored. One workout week a month may be one short.
 - Weeks run Monday to Sunday. Past days can be filled in for 7 days.
