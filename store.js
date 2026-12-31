@@ -5,7 +5,10 @@ const API = location.hostname === 'localhost' ? '/fake-github' : 'https://api.gi
 const URL_ = `${API}/repos/${REPO}/contents/data.json`
 const read = (k, d) => JSON.parse(localStorage.getItem(k) ?? JSON.stringify(d))
 
-let key = localStorage.getItem('goals.key')
+// The key also rides in the link after the #, which browsers never send to a server, so the link and the Home Screen icon open without asking.
+const keepLink = () => history.replaceState(null, '', `#key=${key}`)
+let key = localStorage.getItem('goals.key') ?? new URLSearchParams(location.hash.slice(1)).get('key')
+if (key) { localStorage.setItem('goals.key', key); keepLink() }
 let base = read('goals.base', null)
 let pending = read('goals.pending', [])
 let running = null, again = false, timer, lastPut = 0, refused = 0, slow
@@ -101,7 +104,7 @@ export async function connect(k) {
   localStorage.setItem('goals.key', key)
   refused = 3
   await sync()
-  if (store.status === 'saved') return true
+  if (store.status === 'saved') { keepLink(); return true }
   if (store.status === 'key') { localStorage.removeItem('goals.key'); key = null }
   return false
 }
