@@ -1,4 +1,5 @@
 import { applyOps, invert } from './core.js'
+import { SITE_KEY } from './key.js'
 
 const REPO = 'nathanpljohnson/goals-data'
 const API = location.hostname === 'localhost' ? '/fake-github' : 'https://api.github.com'
@@ -6,9 +7,9 @@ const URL_ = `${API}/repos/${REPO}/contents/data.json`
 const read = (k, d) => JSON.parse(localStorage.getItem(k) ?? JSON.stringify(d))
 
 // The key also rides in the link after the #, which browsers never send to a server, so the link and the Home Screen icon open without asking.
-const keepLink = () => history.replaceState(null, '', `#key=${key}`)
-let key = localStorage.getItem('goals.key') ?? new URLSearchParams(location.hash.slice(1)).get('key')
-if (key) { localStorage.setItem('goals.key', key); keepLink() }
+const keepLink = () => SITE_KEY || history.replaceState(null, '', `#key=${key}`)
+let key = SITE_KEY || (localStorage.getItem('goals.key') ?? new URLSearchParams(location.hash.slice(1)).get('key'))
+if (key && !SITE_KEY) { localStorage.setItem('goals.key', key); keepLink() }
 let base = read('goals.base', null)
 let pending = read('goals.pending', [])
 let running = null, again = false, timer, lastPut = 0, refused = 0, slow

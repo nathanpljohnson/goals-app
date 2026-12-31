@@ -1,0 +1,40 @@
+name: Publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      # The key ends up public on the site, so it must open goals-data and nothing else private.
+      - name: Add the key
+        env:
+          KEY: ${{ secrets.GOALS_KEY }}
+        run: |
+          KEY=$(printf %s "$KEY" | tr -d '[:space:]')
+          if [ -z "$KEY" ]; then echo "No key set, so devices will ask for one."; exit 0; fi
+          if ! [[ "$KEY" =~ ^github_pat_[A-Za-z0-9_]+$ ]]; then echo "::error::Not a fine-grained key (github_pat_...)."; exit 1; fi
+          api() { curl -sS -H "Authorization: Bearer $KEY" -H "Accept: application/vnd.github+json" "$@"; }
+          code=$(api -o /dev/null -w '%{http_code}' https://api.github.com/repos/nathanpljohnson/goals-data/contents/data.json)
+          if [ "$code" != 200 ]; then echo "::error::The key can't open goals-data ($code)."; exit 1; fi
+          others=$(api 'https://api.github.com/user/repos?per_page=100&visibility=private' | jq -r 'if type == "array" then map(select(.full_name != "nathanpljohnson/goals-data")) | length else "unknown" end')
+          if [ "$others" != 0 ]; then echo "::error::The key may reach other private repos ($others). Limit it to goals-data."; exit 1; fi
+          printf "export const SITE_KEY = '%s'\n" "$KEY" > key.js
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+          retention-days: 1
+      - uses: actions/deploy-pages@v5
+        id: deploy

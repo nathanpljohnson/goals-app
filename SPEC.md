@@ -26,8 +26,8 @@ Quarterly goal types
 ## Hosting and sync
 - Code: GitHub Pages. No goals in this repo.
 - Data: one `data.json` in a separate private repo, read and written through the GitHub API.
-- Each device holds a GitHub key limited to that one repo. Without it the site shows only a setup screen.
-- The key is also kept in the link after the #, so that link and a Home Screen icon made from it open the goals without asking. Anyone with the link can read and edit them.
+- The key is the GOALS_KEY secret of this repo. `.github/workflows/pages.yml` writes it into `key.js` on the published site only, so no device asks for one. By choice, anyone who opens the site can read and edit the goals, and the key can be read from the page, so it must only reach the data repo. The workflow refuses any other key.
+- Without the secret, each device asks for a key once and keeps it in the link after the #.
 - There is no web manifest linked, because its start address would drop the key from the Home Screen icon.
 - Each change is stored as a small edit, replayed on the newest copy before saving. If another device saved first, GitHub rejects the write and the app retries, so neither device's edits are lost.
 
