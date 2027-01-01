@@ -163,7 +163,9 @@ h2 button { color: var(--blue); font-weight: 500; padding: 4px 0; }
 .widget input { width: 62px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 700 34px/1.1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; appearance: textfield; -moz-appearance: textfield; }
 .widget input::-webkit-inner-spin-button { display: none; }
 .widget input::placeholder { color: var(--soft); opacity: .5; }
-.widget:focus-within { outline: 2px solid var(--blue); } .widget input:focus { outline: 0; }
+.stepper { display: flex; margin-top: 10px; border-radius: 22px; background: var(--fill); }
+.stepper button { flex: 1; height: 44px; font-size: 24px; font-weight: 500; line-height: 1; } .stepper button + button { border-left: 1px solid var(--line); } .stepper button:disabled { opacity: .3; }
+.widget:has(input:focus) { outline: 2px solid var(--blue); } .widget input:focus { outline: 0; }
 
 .list, .panel { background: var(--card); box-shadow: var(--rim), var(--lift); border-radius: 24px; }
 .list { overflow: hidden; }

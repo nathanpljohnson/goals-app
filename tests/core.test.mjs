@@ -51,9 +51,19 @@ test('sleep averages logged nights and scrolling is not scored', () => {
     sleep: { kind: 'avg', target: 8, start: '2027-01-01', order: 1 },
     scroll: { kind: 'avg', unscored: true, start: '2027-01-01', order: 2 },
   }
-  d.log['2027-01-11'] = { sleep: 6, scroll: 200 }
+  d.log['2027-01-11'] = { sleep: 6, scroll: 3.5 }
   d.log['2027-01-12'] = { sleep: 8 }
   assert.equal(c.weekScore(d, W), 88)
+})
+
+test('half-hour buttons stay within a day and clear below zero', () => {
+  assert.equal(c.addHours(undefined, .5), .5)
+  assert.equal(c.addHours(7.5, .5), 8)
+  assert.equal(c.addHours(7.2, .5), 7.7)
+  assert.equal(c.addHours(.25, -.5), 0)
+  assert.equal(c.addHours(0, -.5), null)
+  assert.equal(c.addHours(undefined, -.5), null)
+  assert.equal(c.addHours(23.8, .5), 24)
 })
 
 test('count goals show pace and include finished tasks', () => {

@@ -107,6 +107,14 @@ function weeklyCard(h) {
     <div class="body"><span class="orb${full ? ' full' : ''}"><svg viewBox="0 0 84 84" aria-hidden="true">${ring(n, of, 84, 35, 6.5, of === 1 ? 0 : n - 1)}</svg>${on || full ? CHECK : icon(name)}</span><button class="label" data-open="habit:${h.id}">${esc(h.title)}<small>${sub}</small></button></div></li>`
 }
 
+function hoursCard(h) {
+  const v = d().log[at.day]?.[h.id], open = editable(at.day), name = esc(h.title)
+  const step = (by, sign, label, on) => `<button data-do="hours:${h.id}:${by}" aria-label="${label}" ${open && on ? '' : 'disabled'}>${sign}</button>`
+  return `<div class="glass widget" style="${look(h).color}"><button data-open="habit:${h.id}">${icon(look(h).name)}${name}</button>
+    <span class="entry"><input data-log="${h.id}" type="number" inputmode="decimal" min="0" max="24" step="any" placeholder="–" value="${v ?? ''}" aria-label="${name}, ${esc(h.unit)}" ${open ? '' : 'disabled'}>${esc(h.unit)}</span>
+    <div class="stepper">${step(-.5, '−', `Half an hour less, ${name}`, v != null)}${step(.5, '+', `Half an hour more, ${name}`, !(v >= 24))}</div></div>`
+}
+
 const daily = day => c.habitsIn(d(), c.weekStart(day), day).filter(h => h.perDay && c.isActive(h, day))
 const dayShare = day => {
   const hs = daily(day)
@@ -160,7 +168,7 @@ function todayView() {
   const hint = day > today() ? 'Not open yet' : !editable(day) ? 'Locked after 7 days' : saved('goals.holds', 0) < 5 ? 'Hold to check off' : ''
   out += `<section><h2>Habits${hint ? `<span>${hint}</span>` : ''}</h2><ul class="tiles">${tap.filter(h => h.perDay).map(habitTile).join('')}</ul></section>`
   if (weekly.length) out += `<section><h2>Weekly habits</h2><ul class="pair">${weekly.map(weeklyCard).join('')}</ul></section>`
-  out += `<section class="pair">${typed.map(h => `<label class="glass widget" style="${look(h).color}"><button type="button" data-open="habit:${h.id}">${icon(look(h).name)}${esc(h.title)}</button><span class="entry"><input id="log-${h.id}" data-log="${h.id}" type="number" inputmode="decimal" min="0" step="any" placeholder="–" value="${d().log[day]?.[h.id] ?? ''}" ${editable(day) ? '' : 'disabled'}>${esc(h.unit)}</span></label>`).join('')}</section>`
+  out += `<section class="pair">${typed.map(hoursCard).join('')}</section>`
   const tasks = c.tasksIn(d(), wk).filter(t => !t.movedTo && !t.dropped)
   const mine = tasks.filter(t => t.day === day), rest = tasks.filter(t => t.day !== day)
   if (mine.length) out += group('Planned for this day', mine.map(taskRow).join(''))
@@ -329,7 +337,7 @@ function calendar(h) {
 function habitView(id) {
   const h = { id, ...d().habits[id] }, now = today(), score = h.unscored ? null : c.consistency(d(), h, now)
   const back = (n, f) => Array.from({ length: n }, (_, i) => c.addDays(now, -i)).filter(x => c.isActive(h, x)).map(x => [d().log[x]?.[id], x]).filter(([v, x]) => f ? f(v, x) : v != null).map(([v]) => v)
-  const mean = n => { const vs = back(n); return vs.length ? +(vs.reduce((a, v) => a + v, 0) / vs.length).toFixed(h.unscored ? 0 : 1) : '–' }
+  const mean = n => { const vs = back(n); return vs.length ? +(vs.reduce((a, v) => a + v, 0) / vs.length).toFixed(1) : '–' }
   const full = (v, x) => v >= (c.asOf(h, x).perDay ?? 1), all = Object.entries(d().log).filter(([x, l]) => h.kind === 'avg' ? l[id] != null : full(l[id], x)).length
   const before = c.addDays(now, -30) >= c.addDays(h.start, 14) ? c.consistency(d(), h, c.addDays(now, -30)) : null, change = score - before
   const said = score == null ? (h.unscored ? '' : h.perWeek ? 'Shows after your first full week' : 'Shows after your first full day') : before == null || !change ? 'Consistency' : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)} from a month ago`
@@ -730,6 +738,14 @@ const DO = {
     if ((d().tasks[id].carries ?? 0) >= 2) return open(`again:${id}:${week}`)
     act(moveTask(id, week), week === planWeek() ? 'Carried over' : `Moved to ${span(week)}`)
   },
+  hours(id, by) {
+    if (at.now !== today()) return render()
+    // Tapping a button on iPhone leaves the keyboard up, so a typed number has to be saved first.
+    document.activeElement?.blur()
+    const v = c.addHours(d().log[at.day]?.[id], +by), { title } = d().habits[id]
+    act([set('log', at.day, id, v)], v == null ? `${title} cleared` : `${title}, ${v} ${v === 1 ? 'hour' : 'hours'}`)
+    app.querySelector(`[data-do="hours:${id}:${by}"]`)?.focus({ preventScroll: true })
+  },
   drop(id) { act([set('tasks', id, 'dropped', true)], 'Dropped') },
   finished(id) { act([set('goals', id, 'done', [today(), c.quarterRange(d().goals[id].quarter)[1]].sort()[0])], 'Goal done') },
   dropgoal(id) { act([set('goals', id, 'dropped', true)], 'Dropped') },
@@ -833,9 +849,11 @@ app.addEventListener('pointerout', e => {
 app.addEventListener('change', e => {
   const id = e.target.dataset.log
   if (!id) return
-  const v = parseFloat(e.target.value), h = d().habits[id], most = { hours: 24, min: 1440 }[h.unit]
-  if (v > most) { e.target.value = d().log[at.day]?.[id] ?? ''; return toast(`A day only has ${most} ${h.unit}`) }
+  const v = parseFloat(e.target.value), [less, more] = e.target.closest('.widget').querySelectorAll('.stepper button')
+  if (v > 24) { e.target.value = d().log[at.day]?.[id] ?? ''; return toast('A day only has 24 hours') }
   toast('Logged', change([set('log', at.day, id, v >= 0 ? v : null)]))
+  less.disabled = !(v >= 0)
+  more.disabled = v >= 24
 })
 
 app.addEventListener('submit', async e => {

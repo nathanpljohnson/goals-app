@@ -15,6 +15,7 @@ Quarterly goal types
 - Checking off is press and hold (about half a second). The circle fills, then ticks. Items needing several a day or week need one hold each, and a tap takes one back. Holding a finished single item clears it.
 - A finished task adds to its linked count goal.
 - Weekly score: every task and habit weighs the same. Habits earn partial credit. Moved and dropped tasks count as missed. Scrolling is logged, not scored. One workout week a month may be one short.
+- Sleep and scrolling are logged in hours. The buttons move them by half an hour, or a number can be typed. Going below 0 clears the day, and only logged days count toward the average.
 - Weeks run Monday to Sunday. Past days can be filled in for 7 days.
 - The day ends at 5 AM.
 - Changing a habit's target only affects that day onward.
