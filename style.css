@@ -111,7 +111,8 @@ h2 button { color: var(--blue); font-weight: 500; padding: 4px 0; }
 .tile { position: relative; -webkit-user-select: none; user-select: none; }
 .tile .body { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .orb { position: relative; width: 74px; height: 74px; display: grid; place-items: center; border-radius: 50%; background: var(--card); box-shadow: var(--rim), var(--lift); color: var(--c); transition: transform .35s var(--glide), background .3s, color .3s; }
-.orb svg:not(.icon) { position: absolute; inset: 2px; }
+/* Safari does not stretch an svg to fit its inset, so the size is spelled out. */
+.orb svg:not(.icon) { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); }
 .orb .icon { width: 27px; height: 27px; }
 .icon.check { stroke-width: 3; }
 .orb.full { background: var(--c); color: #fff; }
@@ -150,7 +151,7 @@ h2 button { color: var(--blue); font-weight: 500; padding: 4px 0; }
 .cal small { min-height: 15px; font-weight: 500; color: var(--soft); } .cal .full b { background: var(--c); color: #06090e; font-weight: 700; } :root:not([data-theme=dark]) .cal .full b { background: color-mix(in srgb, var(--c) 82%, #fff); } .cal .now b { box-shadow: 0 0 0 2px var(--ink); } .cal button:disabled { opacity: .35; cursor: default; }
 .goalpage h1 { font-size: 28px; } .pre { white-space: pre-line; } .list.empty li + li { margin-top: 8px; }
 .fold { display: flex; align-items: center; gap: 13px; width: 100%; padding: 13px 16px 13px 13px; text-align: left; }
-.fold .orb { width: 48px; height: 48px; flex: none; background: none; box-shadow: none; } .fold .orb .icon { width: 20px; height: 20px; } .fold .orb svg:not(.icon) { inset: 0; }
+.fold .orb { width: 48px; height: 48px; flex: none; background: none; box-shadow: none; } .fold .orb .icon { width: 20px; height: 20px; } .fold .orb svg:not(.icon) { inset: 0; width: 100%; height: 100%; }
 .fold .name { font-size: 19px; font-weight: 700; } .fold .chev { color: var(--soft); transition: transform .3s var(--glide); } .fold[aria-expanded=true] .chev { transform: rotate(90deg); }
 .fold + ul, .fold.small { border-top: 1px solid var(--line); } .fold.small { padding: 15px 16px; } .fold.small .name { font-size: 16px; font-weight: 500; color: var(--soft); } .fold.add { color: var(--blue); font-weight: 500; }
 @keyframes pop { from { transform: scale(.86); } }
