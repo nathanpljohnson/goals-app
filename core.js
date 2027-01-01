@@ -43,6 +43,8 @@ export const invert = (data, ops) => ops.map(({ path }) => {
 }).reverse()
 
 export const logged = (data, day, id) => data.log[day]?.[id] ?? 0
+// Half-hour buttons for sleep and scrolling. Going below 0 clears the day, so it stays out of the average.
+export const addHours = (v, by) => !v && by < 0 ? null : Math.min(Math.max(Math.round(((v ?? 0) + by) * 100) / 100, 0), 24)
 export const isActive = (h, day) => h.start <= day && (!h.end || day <= h.end)
 // Changing a habit's target adds a dated rule, so days before the change keep the target they had.
 export const asOf = (h, day) => h.rules ? { ...h, ...(h.rules.findLast(r => r.from <= day) ?? h.rules[0]) } : h
