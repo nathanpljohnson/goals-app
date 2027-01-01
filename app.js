@@ -110,9 +110,8 @@ function weeklyCard(h) {
 function hoursCard(h) {
   const v = d().log[at.day]?.[h.id], open = editable(at.day), name = esc(h.title)
   const step = (by, sign, label, on) => `<button data-do="hours:${h.id}:${by}" aria-label="${label}" ${open && on ? '' : 'disabled'}>${sign}</button>`
-  return `<div class="glass widget" style="${look(h).color}"><button data-open="habit:${h.id}">${icon(look(h).name)}${name}</button>
-    <span class="entry"><input data-log="${h.id}" type="number" inputmode="decimal" min="0" max="24" step="any" placeholder="–" value="${v ?? ''}" aria-label="${name}, ${esc(h.unit)}" ${open ? '' : 'disabled'}>${esc(h.unit)}</span>
-    <div class="stepper">${step(-.5, '−', `Half an hour less, ${name}`, v != null)}${step(.5, '+', `Half an hour more, ${name}`, !(v >= 24))}</div></div>`
+  return `<div class="glass widget" style="${look(h).color}"><button data-open="habit:${h.id}">${icon(look(h).name)}${name}<small>${esc(h.unit)}</small></button>
+    <span class="entry"><input data-log="${h.id}" type="number" inputmode="decimal" min="0" max="24" step="any" placeholder="–" value="${v ?? ''}" aria-label="${name}, ${esc(h.unit)}" ${open ? '' : 'disabled'}>${step(-.5, '−', `Half an hour less, ${name}`, v != null)}${step(.5, '+', `Half an hour more, ${name}`, !(v >= 24))}</span></div>`
 }
 
 const daily = day => c.habitsIn(d(), c.weekStart(day), day).filter(h => h.perDay && c.isActive(h, day))
@@ -849,7 +848,7 @@ app.addEventListener('pointerout', e => {
 app.addEventListener('change', e => {
   const id = e.target.dataset.log
   if (!id) return
-  const v = parseFloat(e.target.value), [less, more] = e.target.closest('.widget').querySelectorAll('.stepper button')
+  const v = parseFloat(e.target.value), [less, more] = e.target.closest('.widget').querySelectorAll('.entry button')
   if (v > 24) { e.target.value = d().log[at.day]?.[id] ?? ''; return toast('A day only has 24 hours') }
   toast('Logged', change([set('log', at.day, id, v >= 0 ? v : null)]))
   less.disabled = !(v >= 0)
