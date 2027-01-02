@@ -19,6 +19,8 @@ Quarterly goal types
 - Weeks run Monday to Sunday. Past days can be filled in for 7 days.
 - The day ends at 5 AM.
 - Changing a habit's target only affects that day onward.
+- Each month has one Bible book, picked from the list of 66. Holding a chapter marks it read, and holding it again undoes that. Reading the last chapter finishes the book. Chapters are kept per book, so a book can run into the next month. Picking a book finished in an earlier month starts it over.
+- A once-a-week habit named like “Read 50 pages” is tracked by page number: a start page and the page you’re on. Reaching the number in its name shows a Complete button, which checks it off. The next week starts from the last page, and a new book mid-week keeps the pages already read.
 - Progress logged before or after a goal's quarter counts toward the goal.
 - The last week of a quarter offers a wrap-up: judge goals, rate yearly goals, and move or drop what's unfinished. A moved count goal takes only what's left.
 - Changing a goal's wording, target, type or due date keeps the old version.
