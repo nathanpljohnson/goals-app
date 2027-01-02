@@ -119,6 +119,9 @@ h2 button { color: var(--blue); font-weight: 500; padding: 4px 0; }
 .orb.full svg:not(.icon) { opacity: 0; }
 .label { display: block; max-width: 100%; letter-spacing: inherit; font-size: 13px; font-weight: 600; text-align: center; line-height: 1.2; }
 .label small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+.chapters { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 12px 6px; }
+.chapters .orb { width: 54px; height: 54px; } .chapters .orb b { font: 700 18px ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+.chapters .tile:not(.clearing) .orb.full b { color: #fff; } :root[data-theme=dark] .chapters .tile:not(.clearing) .orb.full b { color: #06090e; }
 .holding .orb { transform: scale(.94); }
 .clearing .orb.full { background: var(--card); color: var(--c); }
 .clearing .orb.full svg:not(.icon) { opacity: 1; }
@@ -251,7 +254,7 @@ dialog::backdrop { background: rgb(4 8 16 / .32); animation: fade .3s; } @keyfra
 dialog h2 { flex: 1; justify-content: center; margin: 0; font-size: 17px; font-weight: 600; text-align: center; }
 .sheet-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .wide-btn { width: 100%; }
-.sheet-acts { margin-top: 18px; border-radius: 18px; background: var(--fill); overflow: hidden; } .sheet-acts button { display: block; width: 100%; min-height: 48px; font-weight: 500; color: var(--blue); } .sheet-acts button + button { border-top: 1px solid var(--line); } .sheet-acts .danger { color: var(--red); }
+.sheet-acts { margin-top: 18px; border-radius: 18px; background: var(--fill); overflow: hidden; } .sheet-acts button { display: block; width: 100%; min-height: 48px; font-weight: 500; color: var(--blue); } .goalpage .sheet-acts { margin: 0 0 26px; } .sheet-acts button + button { border-top: 1px solid var(--line); } .sheet-acts .danger { color: var(--red); }
 dialog label { display: block; margin-bottom: 13px; font-size: 14px; color: var(--soft); }
 dialog .field { display: block; width: 100%; margin-top: 5px; font-size: 17px; color: var(--ink); }
 #cheer { position: fixed; z-index: 7; inset: 0; pointer-events: none; opacity: 0; filter: blur(13px); } #cheer.on { animation: cheer 2.2s ease-out; }

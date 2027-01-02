@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as c from '../core.js'
+import { BOOKS, TESTAMENTS } from '../bible.js'
 
 const blank = () => ({ start: '2027-01-01', scoreFrom: '2027-01-04', yearly: {}, goals: {}, habits: {}, tasks: {}, log: {}, bible: {}, prayer: {} })
 const W = '2027-01-11'
@@ -171,4 +172,68 @@ test('two workouts on one day count as two', () => {
   d.log = { [W]: { w: 2 }, '2027-01-13': { w: 1 } }
   assert.equal(c.weekCount(d, h, W), 3)
   assert.equal(c.habitWeek(d, h, W), .75)
+})
+
+test('the Bible list has 66 books and 1,189 chapters', () => {
+  const sum = names => names.reduce((a, b) => a + BOOKS[b], 0)
+  assert.deepEqual(TESTAMENTS.map(([, names]) => [names.length, sum(names)]), [[39, 929], [27, 260]])
+})
+
+test('reading the last chapter finishes the book, and undoing one reopens it', () => {
+  const d = { ...blank(), bible: { '2027-01': { book: 'Ruth' } } }
+  const hold = (n, day) => c.applyOps(d, c.markChapter(d, '2027-01', n, day))
+  for (const n of [1, 2, 3]) hold(n, '2027-01-05')
+  assert.equal(d.bible['2027-01'].done, undefined)
+  hold(4, '2027-01-09')
+  assert.equal(d.bible['2027-01'].done, '2027-01-09')
+  const before = structuredClone(d), ops = c.markChapter(d, '2027-01', 2, '2027-01-10'), undo = c.invert(d, ops)
+  c.applyOps(d, ops)
+  assert.equal(d.bible['2027-01'].done, undefined)
+  assert.deepEqual(Object.keys(c.chaptersRead(d, 'Ruth')), ['1', '3', '4'])
+  assert.deepEqual(c.applyOps(d, undo), before)
+})
+
+test('switching books keeps chapters, and a book finished in an earlier month starts over', () => {
+  const d = { ...blank(), bible: { '2027-01': { book: 'Jude' } } }
+  const pick = (mo, book) => c.applyOps(d, c.pickBook(d, mo, book))
+  c.applyOps(d, c.markChapter(d, '2027-01', 1, '2027-01-05'))
+  pick('2027-01', 'Ruth')
+  assert.equal(d.bible['2027-01'].done, undefined)
+  c.applyOps(d, c.markChapter(d, '2027-01', 1, '2027-01-06'))
+  pick('2027-01', 'Jude')
+  assert.equal(d.bible['2027-01'].done, '2027-01-05')
+  pick('2027-02', 'Ruth')
+  assert.deepEqual(c.chaptersRead(d, 'Ruth'), { 1: '2027-01-06' })
+  pick('2027-03', 'Jude')
+  assert.deepEqual([c.chaptersRead(d, 'Jude'), d.bible['2027-03'], d.bible['2027-01'].done], [{}, { book: 'Jude' }, '2027-01-05'])
+})
+
+test('pages read count from the start page, and the next week carries on', () => {
+  const d = blank(), W2 = '2027-01-18', put = (w, which, v) => { const ops = c.setPage(d, 'reading', w, which, v); if (typeof ops === 'string') return ops; c.applyOps(d, ops) }
+  assert.equal(c.pageGoal({ title: 'Read 50 pages', perWeek: 1 }), 50)
+  assert.equal(c.pageGoal({ title: 'Run', perWeek: 4 }), 0)
+  assert.match(put(W, 'to', 50), /started on first/)
+  put(W, 'from', 50)
+  assert.match(put(W, 'to', 40), /before page 50/)
+  put(W, 'to', 149)
+  assert.equal(c.pagesIn(d, 'reading', W).n, 99)
+  put(W, 'to', 150)
+  assert.deepEqual(c.pagesIn(d, 'reading', W), { from: 50, to: 150, n: 100 })
+  assert.deepEqual(c.pagesIn(d, 'reading', W2), { from: 150, to: null, n: 0 })
+  put(W2, 'to', 180)
+  assert.equal(c.pagesIn(d, 'reading', W2).n, 30)
+  put(W, 'to', 160)
+  assert.equal(c.pagesIn(d, 'reading', W2).n, 30)
+})
+
+test('a new book mid-week keeps the pages already read', () => {
+  const d = blank()
+  c.applyOps(d, [{ path: ['pages', 'reading', W], value: { from: 240, to: 300 } }])
+  const ops = c.newBook(d, 'reading', W, 1), undo = c.invert(d, ops)
+  c.applyOps(d, ops)
+  assert.deepEqual(c.pagesIn(d, 'reading', W), { from: 1, to: null, n: 60 })
+  c.applyOps(d, c.setPage(d, 'reading', W, 'to', 41))
+  assert.equal(c.pagesIn(d, 'reading', W).n, 100)
+  c.applyOps(d, undo)
+  assert.equal(c.pagesIn(d, 'reading', W).n, 60)
 })

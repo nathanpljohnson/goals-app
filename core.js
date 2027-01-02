@@ -1,3 +1,5 @@
+import { BOOKS } from './bible.js'
+
 export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const parse = s => new Date(s + 'T12:00')
 export const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d) }
@@ -128,6 +130,39 @@ export function goalCount(data, g, [from, to]) {
   return Object.values(g.entries ?? {}).filter(e => within(countedOn(g, e.date))).reduce((a, e) => a + e.n, 0) +
     Object.values(data.tasks).filter(t => t.goal === g.id && t.done && within(countedOn(g, t.done))).reduce((a, t) => a + (t.adds ?? 0), 0)
 }
+
+// Chapters are kept per book, so a book that runs into the next month keeps its place.
+export const chaptersRead = (data, book) => data.chapters?.[book] ?? {}
+export function markChapter(data, month, n, date) {
+  const { book } = data.bible[month], read = chaptersRead(data, book), count = Object.keys(read).length
+  const ops = [{ path: ['chapters', book, n], value: read[n] ? null : date }]
+  if (read[n] && count === BOOKS[book]) ops.push({ path: ['bible', month, 'done'], value: null })
+  if (!read[n] && count === BOOKS[book] - 1) ops.push({ path: ['bible', month, 'done'], value: date })
+  return ops
+}
+export function pickBook(data, month, book) {
+  if (book === data.bible[month]?.book) return []
+  const dates = Object.values(chaptersRead(data, book)).sort(), last = dates.length === BOOKS[book] ? dates.at(-1) : null
+  const again = last && last < `${month}-01`
+  return [{ path: ['bible', month, 'book'], value: book }, { path: ['bible', month, 'done'], value: again ? null : last }, ...(again ? [{ path: ['chapters', book], value: null }] : [])]
+}
+
+// A once-a-week habit named like "Read 50 pages" is tracked by page number. A new week starts from the last page of the one before.
+export const pageGoal = h => h.perWeek === 1 ? +(/(\d+) pages/i.exec(h.title)?.[1] ?? 0) : 0
+export function pagesIn(data, id, w) {
+  const all = data.pages?.[id] ?? {}, now = all[w], last = all[Object.keys(all).filter(k => k < w && all[k].from != null).sort().at(-1)]
+  const from = now?.from ?? last?.to ?? last?.from ?? null, to = now?.to ?? null
+  return { from, to, n: (now?.before ?? 0) + (to == null ? 0 : to - from) }
+}
+export function setPage(data, id, w, which, v) {
+  const { from, to } = pagesIn(data, id, w), op = (k, value) => ({ path: ['pages', id, w, k], value })
+  if (v != null && !(v >= 0)) return 'Use a page number.'
+  if (which === 'from') return [op('from', v), ...(to != null && (v == null || to < v) ? [op('to', null)] : [])]
+  if (v == null) return [op('to', null)]
+  if (from == null) return 'Enter the page you started on first.'
+  return v < from ? `That’s before page ${from}, where you started.` : [op('from', from), op('to', v)]
+}
+export const newBook = (data, id, w, from) => [{ path: ['pages', id, w], value: { from, before: pagesIn(data, id, w).n } }]
 
 export function goalMonths(data, g, today) {
   const y = g.quarter.slice(0, 4), first = +g.quarter.slice(6) * 3 - 3

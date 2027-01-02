@@ -1,4 +1,5 @@
 import * as c from './core.js'
+import { BOOKS, TESTAMENTS } from './bible.js'
 import { icon, NAMES } from './icons.js'
 import { store, change, sync, connect, hasKey, listen } from './store.js'
 
@@ -101,6 +102,8 @@ function habitTile(h) {
 }
 function weeklyCard(h) {
   const n = c.weekCount(d(), h, c.weekStart(at.day)), of = h.perWeek, full = n >= of, { name, color } = look(h)
+  const goal = c.pageGoal(h), read = goal && c.pagesIn(d(), h.id, c.weekStart(at.day)).n
+  if (goal) return `<li class="tile card glass" style="${color}"><div class="body"><span class="orb${full ? ' full' : ''}"><svg viewBox="0 0 84 84" aria-hidden="true">${ring(read, goal, 84, 35, 6.5)}</svg>${full ? CHECK : icon(name)}</span><span class="label">${esc(h.title)}<small>${full ? 'Done' : read >= goal ? 'Ready to complete' : `${read} of ${goal}`}</small></span></div><button class="more all" data-open="habit:${h.id}" aria-label="Open ${esc(h.title)}"></button></li>`
   const on = of === 1 ? full : c.logged(d(), at.day, h.id) > 0
   const sub = of === 1 ? (full ? 'Done' : 'Once') : `${n} of ${of}${on ? ', done today' : ''}`
   return `<li class="tile card glass" style="${color}"${on && of === 1 ? ' data-clears' : ''}>${editable(at.day) ? press(`habit:${h.id}`, on, `${esc(h.title)}, ${n} of ${of} this week`) : ''}
@@ -174,8 +177,8 @@ function todayView() {
   out += group('This week', rest.map(taskRow).join('') || (mine.length ? '<li class="empty">Everything else is planned for this day.</li>' : '<li class="empty">No tasks yet.</li>'), '<button data-view="week">Open week</button>')
   const prayers = (d().prayer[wk] ?? []).filter(Boolean)
   out += group('Praying for', prayers.map(p => `<li class="row plain"><div class="body"><span class="name">${esc(p)}</span></div></li>`).join('') || '<li class="empty">Pick 5 things for this week.</li>', `<button data-open="prayer:${wk}">Edit</button>`)
-  const mo = day.slice(0, 7), book = d().bible[mo]
-  out += group('Bible book this month', book?.book ? row({ color: areaColor('Spiritual'), act: `bible:${mo}`, open: `bible:${mo}`, n: book.done ? 1 : 0, of: 1, name: book.book, meta: book.done ? 'Finished' : '' }) : `<li class="empty">None chosen for ${fmt(day, { month: 'long' })}.</li>`, book?.book ? '' : `<button data-open="bible:${mo}">Choose</button>`)
+  const mo = day.slice(0, 7), { book, done } = d().bible[mo] ?? {}, of = BOOKS[book], n = of && Object.keys(c.chaptersRead(d(), book)).length
+  out += group('Bible book this month', of ? row({ color: areaColor('Spiritual'), open: `bible:${mo}`, n: done ? of : n, of, name: book, meta: done ? 'Finished' : `${n} of ${of} ${of === 1 ? 'chapter' : 'chapters'}` }) : `<li class="empty">None chosen for ${fmt(day, { month: 'long' })}.</li>`, of ? '' : `<button data-open="editbible:${mo}">Choose</button>`)
   return out + '</div>'
 }
 
@@ -333,6 +336,17 @@ function calendar(h) {
     <div class="glass cal">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}${blanks ? `<span style="grid-column:span ${blanks}"></span>` : ''}${cells}</div></section>`
 }
 
+const pageDay = () => at.day > today() ? today() : at.day
+function pagesPart(h, goal) {
+  const w = c.weekStart(pageDay()), { from, to, n } = c.pagesIn(d(), h.id, w), done = c.weekCount(d(), h, w) > 0, open = editable(pageDay())
+  const box = (key, label, v) => `<label class="glass widget"><span>${label}</span><span class="entry"><input data-page="${key}" type="number" inputmode="numeric" min="0" step="1" placeholder="–" value="${v ?? ''}" ${open ? '' : 'disabled'}></span></label>`
+  const state = done ? 'Done this week' : n >= goal ? `You read ${n} pages` : n ? `${goal - n} ${goal - n === 1 ? 'page' : 'pages'} left` : from == null ? 'What page are you starting on?' : 'Update your page as you read'
+  return `<div data-live><div class="hold"><span class="dial"><svg viewBox="0 0 220 220" aria-hidden="true">${ring(n, goal, 220, 94, 17)}</svg><span class="count">${num(`pages-${h.id}-${w}`, n)}<small>of ${goal} pages</small></span></span></div>
+    <p class="state">${state}</p>${open && !done && n >= goal ? `<section><button class="btn main wide-btn" data-do="readdone:${h.id}">Complete</button></section>` : ''}</div>
+    <section class="pair">${box('from', 'Started on page', from)}${box('to', 'Now on page', to)}</section>
+    <div data-live>${open && (done || n) ? `<section class="sheet-acts">${n ? `<button data-open="newbook:${h.id}">Start a new book</button>` : ''}${done ? `<button data-do="readdone:${h.id}">Mark not done</button>` : ''}</section>` : ''}</div>`
+}
+
 function habitView(id) {
   const h = { id, ...d().habits[id] }, now = today(), score = h.unscored ? null : c.consistency(d(), h, now)
   const back = (n, f) => Array.from({ length: n }, (_, i) => c.addDays(now, -i)).filter(x => c.isActive(h, x)).map(x => [d().log[x]?.[id], x]).filter(([v, x]) => f ? f(v, x) : v != null).map(([v]) => v)
@@ -342,10 +356,26 @@ function habitView(id) {
   const said = score == null ? (h.unscored ? '' : h.perWeek ? 'Shows after your first full week' : 'Shows after your first full day') : before == null || !change ? 'Consistency' : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)} from a month ago`
   const stats = h.kind === 'avg' ? [[mean(7), '7-day average'], [mean(30), '30-day average'], [all, 'Days logged']]
     : [h.perWeek ? [`${c.weekCount(d(), h, c.weekStart(now))}/${h.perWeek}`, 'This week'] : [back(7, full).length, 'Of the last 7 days'], [back(30, full).length, 'Of the last 30 days'], [all, 'Days in all']]
+  const pages = c.pageGoal(h)
+  if (pages) stats[0] = [score ?? '–', 'Consistency']
+  if (pages) return `<div class="goalpage" style="${look(h).color}"><header><h1>${esc(h.title)}<span class="sub">${span(c.weekStart(pageDay()))}${status()}</span></h1></header>${pagesPart(h, pages)}
+    <section class="stats">${stats.map(([n, t]) => `<div class="glass"><b>${n}</b>${t}</div>`).join('')}</section>${calendar(h)}</div>`
   return `<div class="goalpage" style="${look(h).color}"><header><h1>${esc(h.title)}<span class="sub">${often(h)}</span></h1></header>
     <div class="hold"><span class="dial"><svg viewBox="0 0 220 220" aria-hidden="true">${ring((score ?? 0) / 100, 1, 220, 94, 17)}</svg><span class="count">${h.unscored ? `${mean(30)}<small>${esc(h.unit)} a day</small>` : score == null ? icon(look(h).name) : `${num(`habit-${id}`, score)}<small>out of 100</small>`}</span></span></div>
     <p class="state">${said}${score == null ? '' : `<small>Recent ${h.perWeek ? 'weeks' : 'days'} count more. A miss lowers it a little and never resets it.</small>`}</p>
     <section class="stats">${stats.map(([n, t]) => `<div class="glass"><b>${n}</b>${t}</div>`).join('')}</section>${calendar(h)}</div>`
+}
+
+function bibleView(mo) {
+  const { book } = d().bible[mo], of = BOOKS[book], read = c.chaptersRead(d(), book), n = Object.keys(read).length, left = of - n
+  const chapters = Array.from({ length: of }, (_, i) => {
+    const on = !!read[i + 1]
+    return `<li class="tile"${on ? ' data-clears' : ''}>${press(`chapter:${mo}:${i + 1}`, on, `${book} ${i + 1}`)}<div class="body"><span class="orb${on ? ' full' : ''}"><svg viewBox="0 0 84 84" aria-hidden="true">${ring(on ? 1 : 0, 1, 84, 35, 6)}</svg><b>${i + 1}</b></span></div></li>`
+  }).join('')
+  return `<div class="goalpage" style="${areaColor('Spiritual')}"><header><h1>${book}<span class="sub">Bible book for ${fmt(mo + '-01', { month: 'long' })}${status()}</span></h1></header>
+    <div class="hold"><span class="dial"><svg viewBox="0 0 220 220" aria-hidden="true">${ring(n, of, 220, 94, 17)}</svg><span class="count">${num(`bible-${book}`, n)}<small>of ${of} ${of === 1 ? 'chapter' : 'chapters'}</small></span></span></div>
+    <p class="state">${left ? `${left} ${left === 1 ? 'chapter' : 'chapters'} left` : 'Finished'}<small>Hold a chapter to mark it read. Hold it again to undo.</small></p>
+    <section><h2>Chapters</h2><ul class="tiles chapters">${chapters}</ul></section></div>`
 }
 
 function goalView(id) {
@@ -452,7 +482,7 @@ function yearView() {
 
 const STATUS = { saved: '', saving: '', slow: 'Still saving…', offline: 'Not synced yet, will retry', stale: 'Can’t reach GitHub', key: 'GitHub key stopped working' }
 const VIEWS = { today: todayView, week: weekView, quarter: quarterView, year: yearView }
-const PAGES = { goal: { view: goalView, has: id => d().goals[id] }, habit: { view: habitView, has: id => d().habits[id] }, wrap: { view: wrapView, has: () => true } }
+const PAGES = { goal: { view: goalView, has: id => d().goals[id] }, habit: { view: habitView, has: id => d().habits[id] }, bible: { view: bibleView, has: mo => BOOKS[d().bible[mo]?.book] }, wrap: { view: wrapView, has: () => true } }
 const KEY_LINK = 'https://github.com/settings/personal-access-tokens/new?name=Goals+app&description=Reads+and+saves+my+goals&expires_in=none&contents=write'
 
 function setupView(error = '') {
@@ -557,8 +587,8 @@ function stepBack({ h, of, total, last }) {
 }
 
 function check(act) {
-  const [kind, id] = act.split(':')
-  const stamp = at.view === 'today' && !at.page && at.day < today() ? at.day : today()
+  const [kind, id, n] = act.split(':')
+  const stamp = at.view === 'today' && (!at.page || kind === 'chapter') && at.day < today() ? at.day : today()
   if (kind === 'habit') {
     const day = at.day, h = c.asOf(d().habits[id], day), n = c.logged(d(), day, id)
     if (h.perWeek === 1) {
@@ -571,7 +601,10 @@ function check(act) {
     return n >= of ? [[set('log', day, id, null)], `${h.title} cleared`] : [[set('log', day, id, n + 1)], of > 1 ? `${h.title}, ${n + 1} of ${of}` : h.title]
   }
   if (kind === 'task') { const t = d().tasks[id]; return [[set('tasks', id, 'done', t.done ? null : stamp)], t.done ? 'Marked not done' : 'Task done'] }
-  if (kind === 'bible') { const b = d().bible[id]; return [[set('bible', id, 'done', b.done ? null : stamp)], b.done ? 'Marked not finished' : `Finished ${b.book}`] }
+  if (kind === 'chapter') {
+    const { book } = d().bible[id], ops = c.markChapter(d(), id, n, stamp)
+    return [ops, !ops[0].value ? `${book} ${n} not read` : ops[1] ? `Finished ${book}` : `${book} ${n} read`]
+  }
   const g = d().goals[id]
   if (g.target) return [[set('goals', id, 'entries', uid(), { date: today(), n: 1 })], `Added 1 to ${g.title}`]
   return [[set('goals', id, 'done', g.done ? null : today())], g.done ? 'Marked not done' : 'Goal done']
@@ -745,6 +778,11 @@ const DO = {
     act([set('log', at.day, id, v)], v == null ? `${title} cleared` : `${title}, ${v} ${v === 1 ? 'hour' : 'hours'}`)
     app.querySelector(`[data-do="hours:${id}:${by}"]`)?.focus({ preventScroll: true })
   },
+  readdone(id) {
+    if (at.now !== today()) return render()
+    const day = pageDay(), on = c.weekDays(c.weekStart(day)).filter(x => c.logged(d(), x, id)), { title } = d().habits[id]
+    act(on.length ? on.map(x => set('log', x, id, null)) : [set('log', day, id, 1)], on.length ? `${title} cleared` : `${title}, done`)
+  },
   drop(id) { act([set('tasks', id, 'dropped', true)], 'Dropped') },
   finished(id) { act([set('goals', id, 'done', [today(), c.quarterRange(d().goals[id].quarter)[1]].sort()[0])], 'Goal done') },
   dropgoal(id) { act([set('goals', id, 'dropped', true)], 'Dropped') },
@@ -845,7 +883,21 @@ app.addEventListener('pointerout', e => {
   line.innerHTML = line.dataset.rest
 })
 
+// Only the ring and buttons are redrawn, so moving from one page box to the other keeps the keyboard up.
+function savePage(el) {
+  const id = at.page.split(':')[1], ops = c.setPage(d(), id, c.weekStart(pageDay()), el.dataset.page, el.value === '' ? null : Math.floor(+el.value))
+  if (typeof ops === 'string') toast(ops)
+  else toast('Saved', change(ops))
+  const fresh = document.createElement('div')
+  fresh.innerHTML = html()
+  for (const [sel, copy] of [['[data-live]', (a, b) => { a.innerHTML = b.innerHTML }], ['[data-page]', (a, b) => { a.value = b.value }]]) {
+    const next = fresh.querySelectorAll(sel)
+    app.querySelectorAll(sel).forEach((x, i) => copy(x, next[i]))
+  }
+  rollNumbers(app)
+}
 app.addEventListener('change', e => {
+  if (e.target.dataset.page) return savePage(e.target)
   const id = e.target.dataset.log
   if (!id) return
   const v = parseFloat(e.target.value), [less, more] = e.target.closest('.widget').querySelectorAll('.entry button')
@@ -932,6 +984,7 @@ const OPEN = {
   },
   goal(id) { openPage(`goal:${id}`) },
   habit(id) { openPage(`habit:${id}`) },
+  bible(mo) { openPage(`bible:${mo}`) },
   wrap(q) { openPage(`wrap:${q}`) },
   editgoal(id, areaName) {
     const isNew = id === 'new', g = isNew ? { type: 'once', area: areaName, quarter: at.quarter } : d().goals[id]
@@ -981,8 +1034,15 @@ const OPEN = {
     const now = d().prayer[w] ?? []
     show('Praying for this week', [0, 1, 2, 3, 4].map(i => field(`p${i}`, `${i + 1}`, now[i])).join(''), v => [set('prayer', w, Object.values(v))])
   },
-  bible(mo) {
-    show('Bible book', field('book', fmt(mo + '-01', { month: 'long' }), d().bible[mo]?.book), v => v.book ? [set('bible', mo, 'book', v.book)] : 'Name a book first.')
+  newbook(id) {
+    const w = c.weekStart(pageDay()), { n } = c.pagesIn(d(), id, w)
+    show('New book', `<p>The ${n} ${n === 1 ? 'page' : 'pages'} you’ve read this week still ${n === 1 ? 'counts' : 'count'}.</p>` + field('from', 'Page you’re starting on', '1', 'number', 'min="0" step="1" inputmode="numeric"'),
+      v => v.from === '' ? 'Enter a page number.' : c.newBook(d(), id, w, Math.floor(+v.from)), { label: 'Start', done: 'New book started' })
+  },
+  editbible(mo) {
+    const now = d().bible[mo]?.book
+    const books = TESTAMENTS.map(([name, list]) => `<optgroup label="${name}">${list.map(b => `<option value="${b}" ${b === now ? 'selected' : ''}>${b} (${BOOKS[b]})</option>`).join('')}</optgroup>`).join('')
+    show('Bible book', `<label>${fmt(mo + '-01', { month: 'long' })}, with number of chapters<select class="field" name="book"><option value="">Choose a book</option>${books}</select></label>`, v => v.book ? c.pickBook(d(), mo, v.book) : 'Choose a book first.')
   },
 }
 function open(what) { const [kind, ...args] = what.split(':'); OPEN[kind](...args) }
